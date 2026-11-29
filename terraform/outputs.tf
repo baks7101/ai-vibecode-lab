@@ -13,16 +13,6 @@ output "eks_cluster_endpoint" {
   value       = module.eks.cluster_endpoint
 }
 
-output "ecr_api_url" {
-  description = "ECR URL for API images"
-  value       = module.security.ecr_api_url
-}
-
-output "ecr_frontend_url" {
-  description = "ECR URL for Frontend images"
-  value       = module.security.ecr_frontend_url
-}
-
 output "guardduty_detector_id" {
   description = "GuardDuty detector ID"
   value       = module.security.guardduty_detector_id

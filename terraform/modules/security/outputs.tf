@@ -1,13 +1,3 @@
-output "ecr_api_url" {
-  description = "ECR repository URL for API image"
-  value       = aws_ecr_repository.api.repository_url
-}
-
-output "ecr_frontend_url" {
-  description = "ECR repository URL for Frontend image"
-  value       = aws_ecr_repository.frontend.repository_url
-}
-
 output "cloudtrail_bucket" {
   description = "S3 bucket name for CloudTrail logs"
   value       = aws_s3_bucket.cloudtrail.id
