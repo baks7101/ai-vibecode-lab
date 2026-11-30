@@ -1,0 +1,58 @@
+# =============================================================================
+# Reviewed vulnerability exceptions for the guard image (llm-guard/)
+# -----------------------------------------------------------------------------
+# Context (30 Nov 2026): the first real image scan found 992 HIGH/CRITICAL.
+# Hardening (Debian updates, toolchain removed, unused packages removed,
+# upgrades with pip check) brought it to 12, all blocked by EXACT pins in the
+# unmaintained upstream (laiyer/llm-guard-api, llm-guard 0.3.16):
+#   fastapi==0.115.12 (caps starlette <0.47), presidio-anonymizer
+#   (cryptography <44.1), llm-guard (json-repair==0.44.1); transformers 4->5
+#   and torch are breaking upgrades under llm-guard.
+# Each entry: why it is NOT reachable in how the guard runs, and an expiry.
+# When an expiry passes, Trivy stops ignoring it and CI fails: forced review.
+# Real fix (logged): rebuild the guard on a maintained base.
+# Guard runtime facts relied on below (proven 29 Nov): ONNX models only, no
+# pickle/.pth/.bin files; offline (no outbound connections); read-only root
+# filesystem; port 8000 reachable only from the API container (localhost),
+# every scan endpoint requires the bearer token; Linux; scanners per the
+# ConfigMap: PromptInjection, InvisibleText, Sensitive.
+# =============================================================================
+
+# --- torch 2.7.0 (fix 2.10.0; llm-guard and optimum depend on it) ---
+# Malicious .pth checkpoint via torch.load. Guard loads only our ONNX files.
+CVE-2026-24747 exp:2027-02-28
+
+# --- transformers 4.51.3 (fix in 5.x, a breaking major under llm-guard) ---
+# Malicious config.json -> RCE. Only our config.json files, from pinned
+# commits, baked in, offline, read-only.
+CVE-2026-4372 exp:2027-02-28
+# trust_remote_code override in LightGlue loading. Not used.
+CVE-2026-5241 exp:2027-02-28
+# Path traversal in save_pretrained(). Guard never saves; read-only FS.
+CVE-2026-9856 exp:2027-02-28
+
+# --- cryptography 44.0.3 (presidio-anonymizer requires <44.1) ---
+# SECT-curve public key validation. No EC key loading in the guard.
+CVE-2026-26007 exp:2027-02-28
+# PKCS#7 decryption oracle. No PKCS#7 decryption in the guard.
+CVE-2026-69247 exp:2027-02-28
+# Certificate path-building DoS. Guard verifies no certificates.
+CVE-2026-69249 exp:2027-02-28
+# Bundled OpenSSL in the wheel. No outbound connections (offline mode,
+# proven); inbound is plain HTTP on localhost.
+GHSA-537c-gmf6-5ccf exp:2027-02-28
+
+# --- starlette 0.46.2 (llm-guard-api pins fastapi==0.115.12 -> <0.47) ---
+# Shorter expiry: the guard's HTTP surface is the one part that IS exposed.
+# Range header DoS in FileResponse. Guard serves JSON, not files.
+CVE-2025-62727 exp:2027-01-31
+# UNC path SSRF in StaticFiles, Windows only. Linux container.
+CVE-2026-48818 exp:2027-01-31
+# urlencoded form limits ignored (DoS). JSON endpoints; reachable only from
+# the API container, and only with the token.
+CVE-2026-54283 exp:2027-01-31
+
+# --- json_repair 0.44.1 (llm-guard pins ==0.44.1) ---
+# Circular $ref CPU DoS in SchemaRepairer, used by llm-guard's JSON scanner.
+# NOT in our ConfigMap. Adding the JSON scanner invalidates this exception.
+GHSA-xf7x-x43h-rpqh exp:2027-01-31
