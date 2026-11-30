@@ -1,0 +1,44 @@
+name: Guard Image
+
+# Our own LLM-Guard image (llm-guard/). Built, scanned and SBOM'd on PRs that
+# change it; pushed to ECR on main, by a role trusted only for main.
+#
+# Path-filtered so unrelated merges do not build and push another ~5 GB
+# image (10 minutes each, more storage, and faster lifecycle expiry of the
+# pinned digest). Do NOT make this a required check in branch protection:
+# a path-filtered workflow does not run on unrelated PRs, which would then
+# wait for it forever.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'llm-guard/**'
+      - 'k8s/20-configmap.yaml'   # baked into the image (single source of truth)
+      - '.github/workflows/guard-image.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'llm-guard/**'
+      - 'k8s/20-configmap.yaml'
+      - '.github/workflows/guard-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  guard-image:
+    name: Guard Image
+    uses: baks7101/SecureStack-platform/.github/workflows/build-scan-push.yml@main
+    permissions:
+      contents: read
+      id-token: write # only useful on main: the push role trusts main only
+    with:
+      image-name: securestack-llm-guard
+      context: llm-guard
+      # The guard build reads the ConfigMap (single source of truth).
+      build-contexts: |
+        k8s=k8s
+      trivyignore: llm-guard/.trivyignore
+      push-role-arn: arn:aws:iam::761584754677:role/github-actions-ai-vibecode-lab-image-push
