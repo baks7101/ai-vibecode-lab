@@ -9,6 +9,19 @@ data:
   # Guard metrics are produced by the API instead (src/metrics.js, prom-client):
   # llm_guard_blocks_total, llm_guard_scans_total, llm_guard_errors_total,
   # llm_guard_scan_duration_seconds.
+  #
+  # SINGLE SOURCE OF TRUTH for the guard's config. The guard image build
+  # (llm-guard/build_check.py) reads THIS file: it installs it as the image
+  # default config and self-tests every scanner listed here, offline.
+  #
+  # model_path points at model folders baked into OUR guard image
+  # (llm-guard/Dockerfile). A local folder means the loader reads only from
+  # disk; a HuggingFace name makes it call huggingface.co on every load
+  # (found 29 Nov). Change scanners here and the image build must pass again.
+  #
+  # lazy_load defaults to false: models load at startup, so a broken image
+  # fails its probes and never receives traffic, instead of failing on the
+  # first patient request.
   scanners.yml: |
     app:
       name: ${APP_NAME:LLM Guard API}
@@ -17,7 +30,7 @@ data:
       scan_fail_fast: ${SCAN_FAIL_FAST:true}
       scan_prompt_timeout: ${SCAN_PROMPT_TIMEOUT:30}
       scan_output_timeout: ${SCAN_OUTPUT_TIMEOUT:30}
-      lazy_load: ${LAZY_LOAD:true}
+      lazy_load: ${LAZY_LOAD:false}
     
     rate_limit:
       enabled: ${RATE_LIMIT_ENABLED:false}
@@ -39,7 +52,10 @@ data:
       - type: PromptInjection
         params:
           threshold: 0.9
+          model_path: /home/user/models/prompt-injection/onnx
       - type: InvisibleText
     
     output_scanners:
       - type: Sensitive
+        params:
+          model_path: /home/user/models/sensitive/onnx
