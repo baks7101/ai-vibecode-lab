@@ -34,22 +34,3 @@ jobs:
       has-ai: true
       aws-role-arn: arn:aws:iam::761584754677:role/github-actions-ai-vibecode-lab
     secrets: inherit
-
-  # Our own LLM-Guard image (llm-guard/): built, scanned and SBOM'd on every
-  # PR; pushed to ECR only on main, by a role trusted only for main.
-  guard-image:
-    name: Guard Image
-    # TEMPORARY: points at the platform branch to test it before merging.
-    # Switch to @main once SecureStack-platform's build-scan-push is merged.
-    uses: baks7101/SecureStack-platform/.github/workflows/build-scan-push.yml@feat/build-scan-push
-    permissions:
-      contents: read
-      id-token: write # only useful on main: the push role trusts main only
-    with:
-      image-name: securestack-llm-guard
-      context: llm-guard
-      # The guard build reads the ConfigMap (single source of truth).
-      build-contexts: |
-        k8s=k8s
-      trivyignore: llm-guard/.trivyignore
-      push-role-arn: arn:aws:iam::761584754677:role/github-actions-ai-vibecode-lab-image-push
