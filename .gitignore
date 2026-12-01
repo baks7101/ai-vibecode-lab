@@ -164,4 +164,4 @@ terraform/modules/soar/build/
 **/tfplan
 **/plan.json
 README.md.bak
-README.md.bak
+terraform/modules/siem/build/
