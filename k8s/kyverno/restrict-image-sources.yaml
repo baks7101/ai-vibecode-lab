@@ -6,11 +6,11 @@ metadata:
     policies.kyverno.io/title: Restrict Image Sources
     policies.kyverno.io/description: >-
       Pods in the meditriage namespace may only run images from this
-      account's ECR (built and scanned by our own pipeline), or the
-      LLM-Guard sidecar pinned by digest. Third-party images must be
-      pinned by digest, so a moved tag such as :latest can never change
-      what runs. Turns image pinning from a convention into a rule the
-      cluster enforces.
+      account's ECR, which only our pipeline can push to (main only), after
+      building and scanning them. The upstream LLM-Guard image allowance was
+      removed once our own hardened guard image replaced it (Dec 2026), so
+      no third-party image can run here at all. Turns image provenance from
+      a convention into a rule the cluster enforces.
 spec:
   # Enforce = reject non-compliant pods. Audit would only report them.
   validationFailureAction: Enforce
@@ -28,19 +28,17 @@ spec:
       validate:
         message: >-
           Image not from an approved source. Allowed: this account's ECR
-          (761584754677.dkr.ecr.eu-west-2.amazonaws.com/...), or
-          laiyer/llm-guard-api pinned by digest (@sha256:...).
-          Third-party images must be pinned by digest, never by tag.
-        # "|" means OR. "*" matches anything after the fixed part.
-        # The ECR entry includes the "/" after amazonaws.com, so a look-alike
-        # host such as ...amazonaws.com.evil.example/x does not match.
+          only (761584754677.dkr.ecr.eu-west-2.amazonaws.com/...).
+        # "*" matches anything after the fixed part. The entry includes the
+        # "/" after amazonaws.com, so a look-alike host such as
+        # ...amazonaws.com.evil.example/x does not match.
         # Covers ephemeral containers too, so kubectl debug cannot inject
         # an unapproved image into a running pod.
         pattern:
           spec:
             =(ephemeralContainers):
-              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/* | laiyer/llm-guard-api@sha256:* | docker.io/laiyer/llm-guard-api@sha256:*"
+              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/*"
             =(initContainers):
-              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/* | laiyer/llm-guard-api@sha256:* | docker.io/laiyer/llm-guard-api@sha256:*"
+              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/*"
             containers:
-              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/* | laiyer/llm-guard-api@sha256:* | docker.io/laiyer/llm-guard-api@sha256:*"
+              - image: "761584754677.dkr.ecr.eu-west-2.amazonaws.com/*"
