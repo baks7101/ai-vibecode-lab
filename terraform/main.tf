@@ -2,7 +2,7 @@
 # Orchestrates VPC, EKS, and Security modules
 
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.11.0" # ephemeral resources (1.10) and write-only arguments (1.11)
 
   required_providers {
     aws = {
