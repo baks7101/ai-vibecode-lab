@@ -26,10 +26,31 @@
   "runtimeControls": [
     {
       "name": "llm-guard",
-      "image": "laiyer/llm-guard-api@sha256:bea3efb1220ad18149b73de625c55e6d835bf8b45023a089a3762012a86550ba",
+      "image": "761584754677.dkr.ecr.eu-west-2.amazonaws.com/securestack-llm-guard@sha256:d2c771a93794967727e7ffe61de61a5b07536b04b866f82f3cf93c06522bb580",
       "type": "runtime-scanner",
-      "inputScanners": ["PromptInjection", "InvisibleText"],
-      "outputScanners": ["Sensitive"]
+      "inputScanners": [
+        "PromptInjection",
+        "InvisibleText"
+      ],
+      "outputScanners": [
+        "Sensitive"
+      ],
+      "models": [
+        {
+          "scanner": "PromptInjection",
+          "source": "ProtectAI/deberta-v3-base-prompt-injection-v2",
+          "revision": "89b085cd330414d3e7d9dd787870f315957e1e9f",
+          "format": "onnx",
+          "sha256": "f0ea7f239f765aedbde7c9e163a7cb38a79c5b8853d3f76db5152172047b228c"
+        },
+        {
+          "scanner": "Sensitive",
+          "source": "Isotonic/deberta-v3-base_finetuned_ai4privacy_v2",
+          "revision": "9ea992753ab2686be4a8f64605ccc7be197ad794",
+          "format": "onnx",
+          "sha256": "cb3b1340f6ca3f726bb4f4b8045499b8f06377b365faec52e46b856f1f9bccbf"
+        }
+      ]
     }
   ]
 }

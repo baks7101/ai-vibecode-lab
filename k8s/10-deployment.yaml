@@ -7,10 +7,8 @@ metadata:
     app: meditriage-api
   # Checkov exceptions: each names the check and the real reason.
   annotations:
-    checkov.io/skip1: "CKV_K8S_43=API image is pinned by tag in our own ECR repo, where tags are immutable (CKV_AWS_51 passes), built and scanned by our pipeline. The guard image is pinned by digest. Production would pin the API by digest too, updated by CI."
+    checkov.io/skip1: "CKV_K8S_43=API image is pinned by tag in our own ECR repo, where tags are immutable (CKV_AWS_51 passes), built and scanned by our pipeline. The guard image is our own, built and scanned by CI and pinned by digest. Production would pin the API by digest too, updated by CI."
     checkov.io/skip2: "CKV_K8S_35=Secrets are env vars because the app reads them from the environment. Moving to mounted files needs an app change and is planned in the secrets lifecycle work (with Reloader and rotation)."
-    checkov.io/skip3: "CKV_K8S_22=The API container has a read-only root filesystem. The llm-guard container does not yet: it downloads its ML models from HuggingFace at runtime into its home folder. Fix: our own guard image with models baked in, then read-only."
-    checkov.io/skip4: "CKV_K8S_40=The API container runs as UID 10001 (tested). The llm-guard container must stay UID 1000 for now: only that user can write the runtime model cache. Fix: our own guard image with models baked in, then a high UID."
 spec:
   replicas: 1
   selector:
@@ -115,9 +113,11 @@ spec:
           # Pinned by digest (multi-arch index: amd64 + arm64), taken from
           # :latest on 10 Nov 2026. Cannot change without a PR. Must match
           # ai-bom.json and .github/workflows/pr-check.yml.
-          image: laiyer/llm-guard-api@sha256:bea3efb1220ad18149b73de625c55e6d835bf8b45023a089a3762012a86550ba
-          # Digest-pinned, so Always only re-checks the manifest and access;
-          # the 3.5GB image is not downloaded again.
+          # Our own guard image (llm-guard/): models baked in, no runtime
+          # downloads, hardened, built and Trivy-scanned by CI, pushed only
+          # from main. Digest-pinned, so Always only re-checks the manifest
+          # and access; the ~5GB image is not downloaded again.
+          image: 761584754677.dkr.ecr.eu-west-2.amazonaws.com/securestack-llm-guard@sha256:d2c771a93794967727e7ffe61de61a5b07536b04b866f82f3cf93c06522bb580
           imagePullPolicy: Always
           ports:
             - containerPort: 8000
@@ -140,6 +140,10 @@ spec:
             - name: guard-config
               mountPath: /home/user/app/config/scanners.yml
               subPath: scanners.yml
+            # The ONE writable path: torch/dill need a temp directory at
+            # import and crash without one (proven 29 Nov).
+            - name: guard-tmp
+              mountPath: /tmp
           resources:
             requests:
               cpu: "250m"
@@ -180,7 +184,14 @@ spec:
             periodSeconds: 15
             failureThreshold: 20
             timeoutSeconds: 10
+          # Same hardening as the API container. Possible now that models are
+          # baked into the image (nothing to download, nothing to cache).
+          # Proven locally 30 Nov with identical flags: 7/7 runtime tests.
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
@@ -188,3 +199,11 @@ spec:
         - name: guard-config
           configMap:
             name: llm-guard-config
+        # In memory (never on the node's disk), wiped on restart, and capped:
+        # memory-backed emptyDir counts against the guard's memory limit.
+        # Kubernetes cannot set noexec here; compensating controls: non-root,
+        # no capabilities, no privilege escalation, seccomp, locked egress.
+        - name: guard-tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
